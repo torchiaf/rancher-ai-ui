@@ -9,14 +9,17 @@ import { useStore } from 'vuex';
 import { useI18n } from '@shell/composables/useI18n';
 import { isMac } from '@shell/utils/platform';
 import RcButton from '@components/RcButton/RcButton.vue';
+import Banner from '@components/Banner/Banner.vue';
 import {
-  Agent, ChatUsage, FormattedMessage, LLMConfig, Message, Role
+  AddContextOption, Agent, ChatUsage, FormattedMessage, LLMConfig, Message, Role
 } from '../../types';
 import SelectAgent from '../agent/SelectAgent.vue';
+import AddContext from '../console/AddContext.vue';
 import LlmModelLabel from '../console/LlmModelLabel.vue';
 import TokenUsage from '../console/TokenUsage.vue';
 import VerifyResultsDisclaimer from '../console/VerifyResultsDisclaimer.vue';
 import { useInputComposable } from '../../composables/useInputComposable';
+import { useSnapshotComposable } from '../../composables/useSnapshotComposable';
 import { extractMessageText } from '../../utils/label';
 import { getIconWithFallback } from '../../utils/icon';
 import Chat from '../../handlers/chat';
@@ -79,6 +82,27 @@ const emit = defineEmits([
 const {
   inputText, updateInput, cleanInput, cleanInputAndTags, setConsoleRef
 } = useInputComposable();
+
+const { isSelecting, startSelection, stopSelection } = useSnapshotComposable({ onSelect: () => focusInput() });
+
+const ADD_CONTEXT_SNAPSHOT = 'snapshot';
+
+const addContextOptions = computed<AddContextOption[]>(() => [
+  {
+    id:    ADD_CONTEXT_SNAPSHOT,
+    label: t('ai.console.addContext.snapshot'),
+    icon:  'icon-snapshot',
+  },
+]);
+
+function selectAddContextOption(id: string) {
+  switch (id) {
+  case ADD_CONTEXT_SNAPSHOT:
+    // Let the dropdown close and release focus before the picker starts listening
+    nextTick(() => startSelection());
+    break;
+  }
+}
 
 const promptTextarea = ref<HTMLTextAreaElement | null>(null);
 const isFocused = ref(false);
@@ -252,6 +276,10 @@ watch(
       clearCompleteTextHistory();
     }
 
+    if (newDisabled) {
+      stopSelection();
+    }
+
     if (!newDisabled && (oldDisabled || oldChatId !== newChatId)) {
       nextTick(() => {
         const active = document.activeElement;
@@ -282,6 +310,16 @@ onMounted(() => {
     class="chat-console"
     data-testid="rancher-ai-ui-chat-console"
   >
+    <Banner
+      v-if="isSelecting"
+      class="snapshot-hint"
+      color="info"
+      role="status"
+      data-testid="rancher-ai-ui-chat-console-snapshot-hint"
+      :closable="true"
+      :label="t('ai.snapshot.hint')"
+      @close="stopSelection"
+    />
     <div
       class="chat-input-body"
       :class="{
@@ -315,6 +353,17 @@ onMounted(() => {
         @blur="isFocused = false"
       />
       <div class="chat-input-options">
+        <div
+          class="chat-input-lhs"
+          data-testid="rancher-ai-ui-chat-console-lhs"
+        >
+          <AddContext
+            :options="addContextOptions"
+            :disabled="props.disabled"
+            :active="isSelecting"
+            @select="selectAddContextOption"
+          />
+        </div>
         <SelectAgent
           v-if="props.agents.length > 1"
           :agents="props.agents"
@@ -472,7 +521,22 @@ onMounted(() => {
   min-height: 36px;
 }
 
+.chat-input-lhs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: auto;
+}
+
+.snapshot-hint {
+  margin: 0;
+}
+
 .chat-input-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
   .rc-button {
     height: 32px;
     width: 32px;
