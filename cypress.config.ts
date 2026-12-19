@@ -11,7 +11,10 @@ export default extendConfig({
     kubeconfig:   process.env.KUBECONFIG_PATH,
     helmChartDir: './rancher-ai-agent',
     llmMockServiceProxyPath: '/api/v1/namespaces/cattle-ai-agent-system/services/http:llm-mock:80/proxy',
-    chatServiceProxyPath: '/api/v1/namespaces/cattle-ai-agent-system/services/http:rancher-ai-agent:80/proxy/v1/api'
+    chatServiceProxyPath: '/api/v1/namespaces/cattle-ai-agent-system/services/http:rancher-ai-agent:80/proxy/v1/api',
+    // Avoid @rancher/cypress's req.continue() response hook on /v1/userpreferences*, which triggers
+    // Cypress 16 CDP Fetch abort errors on navigation; read-whatsnew is seeded in rancher-setup.spec.ts instead.
+    showReleaseWelcome: true
   },
   e2e: { supportFile: 'cypress/support/e2e.ts' }
 });

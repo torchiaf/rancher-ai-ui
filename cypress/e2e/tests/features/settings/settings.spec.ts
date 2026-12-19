@@ -58,15 +58,18 @@ describe('AI Assistant Configuration', () => {
 
       aiAgentSettings.apiKeyInput().clear().type(updatedValues.apiKey);
 
+      cy.intercept('PUT', '/v1/secrets/cattle-ai-agent-system/llm-secret*').as('saveSecret');
+
       settingsPage.settings().saveButton().click();
 
       new ApplySettingsPromptPo().confirm();
 
-      settingsPage.settings().saveButton().should('contain.text', 'Saved');
+      cy.wait('@saveSecret').its('response.statusCode').should('eq', 200);
 
       // Revisit the page to check if the settings were saved correctly
       settingsPage.goTo();
       settingsPage.waitForPage();
+      aiAgentSettings.checkExists();
 
       aiAgentSettings.llm(updatedValues.llm).isSelected();
 
@@ -77,11 +80,13 @@ describe('AI Assistant Configuration', () => {
       aiAgentSettings.apiKeyInput().clear().type(initValues.apiKey);
       aiAgentSettings.llm(initValues.llm).select();
 
+      cy.intercept('PUT', '/v1/secrets/cattle-ai-agent-system/llm-secret*').as('revertSecret');
+
       settingsPage.settings().saveButton().click();
 
       new ApplySettingsPromptPo().confirm();
 
-      settingsPage.settings().saveButton().should('contain.text', 'Saved');
+      cy.wait('@revertSecret').its('response.statusCode').should('eq', 200);
     });
   });
 
